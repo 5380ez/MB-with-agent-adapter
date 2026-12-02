@@ -13,6 +13,8 @@ from mobility_bench.agent.frameworks.dsh import DshFramework, DshMiniFramework
 from mobility_bench.agent.frameworks.hermes import HermesFramework
 from mobility_bench.agent.frameworks.mini_swe import MiniSweFramework
 from mobility_bench.agent.frameworks.openclaw import OpenclawFramework
+from mobility_bench.agent.frameworks.openjiuwen import OpenJiuwenFramework
+from mobility_bench.agent.frameworks.pi import PiFramework
 from mobility_bench.agent.frameworks.plan_and_execute import PlanAndExecuteFramework
 from mobility_bench.agent.frameworks.react import ReactFramework
 from mobility_bench.config.settings import ModelConfig, Settings
@@ -35,6 +37,8 @@ class FrameworkFactory:
         "dsh_mini": DshMiniFramework,
         "mini_swe": MiniSweFramework,
         "openclaw": OpenclawFramework,
+        "openjiuwen": OpenJiuwenFramework,
+        "pi": PiFramework,
         "hermes": HermesFramework,
     }
 

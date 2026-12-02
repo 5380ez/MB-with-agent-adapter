@@ -28,6 +28,13 @@ _DEFAULTS: dict[str, dict] = {
     "openclaw": {"bin": "openclaw", "protocol": "openai", "context_window": 32768, "mcp_client": True},
     # hermes: in-process driver over `hermes_cli.oneshot`, sandbox over MCP.
     "hermes": {"bin": "hermes", "protocol": "openai", "context_window": 32768, "mcp_client": True},
+    # openjiuwen: python SDK driven by scripts/openjiuwen_driver.py under .venv-ojw.
+    "openjiuwen": {"bin": "python", "protocol": "openai", "context_window": 32768,
+                   "mcp_client": True, "max_steps": 10},
+    # pi = @earendil-works/pi-coding-agent; MCP tools must be registered with
+    # --exposure direct or the model writes JS that invents the coordinates.
+    "pi": {"bin": "pi", "protocol": "openai", "context_window": 32768,
+           "mcp_client": True, "timeout": 900, "max_steps": 20},
 }
 
 
