@@ -111,3 +111,47 @@ models:
       planner: qwen3-235b-a22b-instruct
       worker: qwen3-30b-a3b-instruct
       reporter: qwen3-235b-a22b-instruct
+
+  qwen3.5-4b:
+    provider: openai
+    base_url: http://localhost:8000/v1
+    api_key: dummy
+    temperature: 0.1
+    timeout: 600
+    roles:
+      planner: qwen3.5-4b
+      worker: qwen3.5-4b
+      reporter: qwen3.5-4b
+
+  qwen3.5-9b:
+    provider: openai
+    base_url: http://localhost:8000/v1
+    api_key: dummy
+    temperature: 0.1
+    timeout: 600
+    roles:
+      planner: qwen3.5-9b
+      worker: qwen3.5-9b
+      reporter: qwen3.5-9b
+
+  qwen3.8-27b:
+    provider: openai
+    base_url: http://localhost:8000/v1
+    api_key: dummy
+    temperature: 0.1
+    timeout: 600
+    roles:
+      planner: qwen3.8-27b
+      worker: qwen3.8-27b
+      reporter: qwen3.8-27b
+
+  deepseek-v4-flash:
+    provider: openai
+    base_url: http://localhost:8000/v1
+    api_key: dummy
+    temperature: 0.1
+    timeout: 600
+    roles:
+      planner: deepseek-v4-flash
+      worker: deepseek-v4-flash
+      reporter: deepseek-v4-flash
