@@ -139,6 +139,10 @@ class ClaudeCodeFramework(BaseFramework):
                 "--output-format", "stream-json",
                 "--verbose",
                 "--dangerously-skip-permissions",
+                # Keep only the MCP sandbox tools: without this the CLI ships
+                # ~33 built-in tools (bash/read/write/edit), which both pollute
+                # the tool metric and let a case write the repo.
+                "--tools", "",
                 "--mcp-config", str(mcp_path),
             ]
             started = time.time()

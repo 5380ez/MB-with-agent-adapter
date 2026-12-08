@@ -52,6 +52,26 @@ _ROUTE = "vllm"
 # Env var the overlay points dsh at for the route credential.
 _API_KEY_ENV = "MOBILITYBENCH_API_KEY"
 
+# dsh-base components for dsh's own file/shell tools. Disabled through the
+# --patch overlay so the only tools the agent can see are the MCP sandbox's
+# nine (tool metric stays comparable, and a case cannot write the repo).
+_DISABLED_TOOL_COMPONENTS = (
+    "tool-bash",
+    "tool-pwsh",
+    "tool-jobs",
+    "tool-fs",
+    "tool-fs-search",
+    "tool-skill",
+    "tool-todo",
+    "tool-web",
+    "tool-goal",
+    "plan-mode",
+    "tool-subagent",
+    "tool-subagent-fork",
+    "tool-workflow",
+    "tool-ralph",
+)
+
 # sdk-minimal is dsh's standalone minimal profile (no dsh-base). It is driven
 # over the SDK JSON-RPC protocol instead of the one-shot ``--json`` mode.
 _SDK_PROFILE = "sdk-minimal"
@@ -154,6 +174,14 @@ class _DshBase(BaseFramework):
                     },
                 }],
             })
+
+        # The benchmark measures the nine sandbox tools. dsh's own file/shell
+        # tools (bash/fs/fs-search/todo/web/goal/skill/jobs) add trajectory
+        # entries that are not part of the task and let a case write the repo:
+        # on 2026-12-02 one overwrote data/sandbox/nested_poi_data.json with its
+        # answer via `write`. Disable them so only the MCP sandbox remains.
+        for component in _DISABLED_TOOL_COMPONENTS:
+            patch.append({"id": component, "disabled": True})
         return json.dumps(patch, ensure_ascii=False)
 
     def _is_sdk(self) -> bool:
@@ -407,6 +435,10 @@ class _DshBase(BaseFramework):
                 **os.environ,
                 "DSH_HOME": home,
                 _API_KEY_ENV: self._api_key(),
+                # Read-only sandbox: an agent case must never be able to write
+                # the repo. On 2026-12-02 a case "saved its answer" over
+                # data/sandbox/nested_poi_data.json (26 MB -> 447 B).
+                "DSH_PERMISSION_MODE": "read-only",
             }
             cmd = [DSH_BIN, "--profile", hc.profile or "headless"]
             cmd += ["--patch", str(patch_path)]
