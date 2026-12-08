@@ -123,6 +123,17 @@ models:
       worker: qwen3.5-4b
       reporter: qwen3.5-4b
 
+  gpt-oss-120b:
+    provider: openai
+    base_url: http://localhost:8000/v1
+    api_key: dummy
+    temperature: 0.1
+    timeout: 600
+    roles:
+      planner: gpt-oss-120b
+      worker: gpt-oss-120b
+      reporter: gpt-oss-120b
+
   qwen3.5-9b:
     provider: openai
     base_url: http://localhost:8000/v1
