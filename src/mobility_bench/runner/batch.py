@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
@@ -12,6 +13,22 @@ from mobility_bench.runner.base import BaseRunner, RunConfig
 from mobility_bench.tools.registry import ToolRegistry
 
 logger = logging.getLogger(__name__)
+
+_thread_state = threading.local()
+
+
+def _get_thread_loop() -> asyncio.AbstractEventLoop:
+    """Get (or create) a persistent event loop bound to the current thread.
+
+    A fresh loop per case caused cached async HTTP clients to be reused across
+    different loops, raising "Event is bound to a different event loop".
+    """
+    loop = getattr(_thread_state, "loop", None)
+    if loop is None or loop.is_closed():
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        _thread_state.loop = loop
+    return loop
 
 
 class BatchRunner(BaseRunner):
@@ -209,15 +226,11 @@ class BatchRunner(BaseRunner):
                 context=case.context,
             )
 
-            # Synchronous run (for async graph)
-            loop = asyncio.new_event_loop()
-            asyncio.set_event_loop(loop)
-            try:
-                result_state = loop.run_until_complete(
-                    graph.ainvoke(initial_state)
-                )
-            finally:
-                loop.close()
+            # Synchronous run (for async graph) on a per-thread persistent loop
+            loop = _get_thread_loop()
+            result_state = loop.run_until_complete(
+                graph.ainvoke(initial_state)
+            )
 
             # Extract results using framework
             extracted = framework.extract_result(result_state)

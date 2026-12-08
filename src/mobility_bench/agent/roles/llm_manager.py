@@ -5,8 +5,10 @@ This module provides LLM configuration and instantiation for different agent rol
 """
 
 from enum import Enum
+import threading
 from typing import Any
 
+import httpx
 from langchain_openai import ChatOpenAI
 
 from mobility_bench.agent.roles.base import AgentType
@@ -68,7 +70,7 @@ class LLMManager:
         Returns:
             ChatOpenAI instance
         """
-        cache_key = f"{llm_type.value}"
+        cache_key = f"{llm_type.value}:{threading.get_ident()}"
         if cache_key in self._llm_cache:
             return self._llm_cache[cache_key]
 
@@ -137,6 +139,11 @@ class LLMManager:
             temperature=self.model_config.temperature,
             max_tokens=self.model_config.max_tokens,
             timeout=self.model_config.timeout,
+            # langchain_openai caches one module-level httpx.AsyncClient per
+            # (base_url, timeout), which binds its event loop on first use and
+            # then breaks when reused from another loop/thread. Supply a
+            # dedicated async client so each LLM instance is loop-safe.
+            http_async_client=httpx.AsyncClient(timeout=self.model_config.timeout),
             extra_body=extra_body if extra_body else None,
         )
 
