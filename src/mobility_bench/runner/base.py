@@ -12,6 +12,24 @@ from mobility_bench.dataset.schema import Case, RunResult
 logger = logging.getLogger(__name__)
 
 
+def _drop_lone_surrogates(value):
+    """Replace unpaired UTF-16 surrogates so the results file stays encodable.
+
+    Model output occasionally carries a lone surrogate (e.g. ``\\udefc``);
+    `json.dump(..., ensure_ascii=False)` then raises UnicodeEncodeError
+    halfway through the file and the entire run is lost at write time.
+    """
+    if isinstance(value, str):
+        if any("\ud800" <= ch <= "\udfff" for ch in value):
+            return value.encode("utf-8", "replace").decode("utf-8")
+        return value
+    if isinstance(value, dict):
+        return {k: _drop_lone_surrogates(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_drop_lone_surrogates(v) for v in value]
+    return value
+
+
 @dataclass
 class RunConfig:
     """Run configuration."""
@@ -109,9 +127,10 @@ class BaseRunner(ABC):
 
         # Save raw results
         raw_file = model_dir / "raw_results.json"
+        payload = _drop_lone_surrogates([r.to_dict() for r in results])
         with open(raw_file, "w", encoding="utf-8") as f:
             json.dump(
-                [r.to_dict() for r in results],
+                payload,
                 f,
                 ensure_ascii=False,
                 indent=2,
