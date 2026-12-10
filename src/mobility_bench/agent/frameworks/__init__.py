@@ -12,6 +12,7 @@ from mobility_bench.agent.frameworks.codex import CodexFramework
 from mobility_bench.agent.frameworks.dsh import DshFramework, DshMiniFramework
 from mobility_bench.agent.frameworks.hermes import HermesFramework
 from mobility_bench.agent.frameworks.mini_swe import MiniSweFramework
+from mobility_bench.agent.frameworks.navi_claw import NaviClawFramework
 from mobility_bench.agent.frameworks.openclaw import OpenclawFramework
 from mobility_bench.agent.frameworks.openjiuwen import OpenJiuwenFramework
 from mobility_bench.agent.frameworks.pi import PiFramework
@@ -36,6 +37,7 @@ class FrameworkFactory:
         "dsh": DshFramework,
         "dsh_mini": DshMiniFramework,
         "mini_swe": MiniSweFramework,
+        "navi_claw": NaviClawFramework,
         "openclaw": OpenclawFramework,
         "openjiuwen": OpenJiuwenFramework,
         "pi": PiFramework,
@@ -106,6 +108,7 @@ __all__ = [
     "FrameworkFactory",
     "HermesFramework",
     "MiniSweFramework",
+    "NaviClawFramework",
     "OpenclawFramework",
     "PlanAndExecuteFramework",
     "ReactFramework",

@@ -108,3 +108,18 @@ harnesses:
     max_output_tokens: 4096
     timeout: 900
     mcp_client: true
+
+  # navi-claw: a TypeScript agent gateway that owns the agent loop. The adapter
+  # starts one gateway per process (temp cwd + free port), mounts the sandbox
+  # MCP server and drives each case through POST /chat. `raw_mcp` tool mode
+  # exposes the mounted MCP tools under their original names.
+  navi_claw:
+    bin: node
+    protocol: openai
+    wire_api: chat
+    version: "0.1.0"
+    context_window: 32768
+    max_output_tokens: 4096
+    timeout: 900
+    max_steps: 24
+    mcp_client: true
