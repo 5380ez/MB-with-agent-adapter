@@ -118,8 +118,8 @@ harnesses:
     protocol: openai
     wire_api: chat
     version: "0.1.0"
-    context_window: 32768
-    max_output_tokens: 4096
+    context_window: 65536
+    max_output_tokens: 8192
     timeout: 900
-    max_steps: 24
+    max_steps: 12
     mcp_client: true

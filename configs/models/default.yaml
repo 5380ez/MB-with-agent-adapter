@@ -145,6 +145,17 @@ models:
       worker: qwen3.5-9b
       reporter: qwen3.5-9b
 
+  qwen3.5-9b-8001:
+    provider: openai
+    base_url: http://localhost:8001/v1
+    api_key: dummy
+    temperature: 0.1
+    timeout: 600
+    roles:
+      planner: qwen3.5-9b
+      worker: qwen3.5-9b
+      reporter: qwen3.5-9b
+
   qwen3.8-27b:
     provider: openai
     base_url: http://localhost:8000/v1

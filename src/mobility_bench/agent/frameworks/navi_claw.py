@@ -24,12 +24,14 @@ object with ``ainvoke(state)``, plus ``prepare_initial_state`` and
 """
 
 import atexit
+import hashlib
 import json
 import logging
 import os
 import shutil
 import signal
 import socket
+import sqlite3
 import subprocess
 import tempfile
 import threading
@@ -61,8 +63,14 @@ NAVICLAW_ENTRY = Path(
 )
 NAVICLAW_NODE = resolve_bin("NAVICLAW_NODE", "node")
 
+# navi-claw's navigation tools call https://restapi.amap.com directly; this
+# local facsimile answers the same six endpoints from the sandbox replay data.
+AMAP_REST_BASE = os.environ.get("NAVICLAW_AMAP_REST_BASE", "http://127.0.0.1:18783")
+
 _STARTUP_TIMEOUT = 120.0
 _STOP_TIMEOUT = 10.0
+_AUTH_USER = "mb_agent"
+_AUTH_PASSWORD = "mb-agent-password"
 
 
 def _bare_tool_name(name: str) -> str:
@@ -192,11 +200,16 @@ class _NaviClawServer:
         self._log = open(workdir / "server.log", "w", encoding="utf-8")
         env = {
             **os.environ,
-            # Expose only the mounted sandbox MCP tools, under bare names.
-            "NAVICLAW_TOOL_MODE": "raw_mcp",
+            # Mount the sandbox's nine tools over MCP so the benchmark prompt's
+            # tool names resolve; navi-claw's own amap_* tools stay available
+            # on top of this (they run through the REST facsimile below).
+            "NAVICLAW_EXPOSE_RAW_MCP_TO_AGENT": "1",
+            # Swap the live Amap web service for the sandbox facsimile.
+            "NAVICLAW_AMAP_REST_BASE": AMAP_REST_BASE,
+            "NAVICLAW_AMAP_REST_KEY": "sandbox",
             # Long tool trajectories (POI lists, route payloads) otherwise grow
             # past the 32768-token serving window after a few steps.
-            "NAVICLAW_CONTEXT_BUDGET_CHARS": "30000",
+            "NAVICLAW_CONTEXT_BUDGET_CHARS": "16000",
             "NAVICLAW_TOOL_RESULT_MAX_CHARS": "8000",
             # The default agent-runtime prompt encourages prose answers. The
             # benchmark contract needs a single JSON object, so pin the
@@ -209,6 +222,7 @@ class _NaviClawServer:
             ),
         }
         try:
+            self._seed_auth_user()
             self._proc = subprocess.Popen(
                 [NAVICLAW_NODE, str(NAVICLAW_ENTRY)],
                 cwd=self._workdir,
@@ -237,7 +251,7 @@ class _NaviClawServer:
                 "temperature": 0.2,
                 # Leave room for the accumulated tool trajectory inside a
                 # 32768-token serving window.
-                "maxOutputTokens": min(self.max_output_tokens, 2048),
+                "maxOutputTokens": min(self.max_output_tokens, 8192),
                 "toolUseStrategy": "auto",
             },
             "mcp": {
@@ -246,6 +260,12 @@ class _NaviClawServer:
                     "command": str(VENV_PY),
                     "args": [str(MCP_SERVER)],
                 }
+            },
+            "navigation": {
+                # One classify-then-execute call: short single-destination
+                # requests skip the agent, longer ones go to the main model.
+                "localClassifier": True,
+                "localClassifierMaxChars": 15,
             },
             "agent": {
                 "runtime": {
@@ -278,20 +298,58 @@ class _NaviClawServer:
             f"{self._log_tail()}"
         )
 
+    def _seed_auth_user(self) -> None:
+        """Pre-create the gateway account.
+
+        On this branch ``/auth/register`` requires a real SMS verification
+        code, so the adapter seeds the SQLite auth database itself and logs in
+        with a fixed local credential.
+        """
+        auth_dir = Path(self._workdir) / "data" / "auth"
+        auth_dir.mkdir(parents=True, exist_ok=True)
+        salt = os.urandom(16).hex()
+        derived = hashlib.scrypt(
+            _AUTH_PASSWORD.encode(), salt=salt.encode(), n=16384, r=8, p=1, dklen=64
+        ).hex()
+        now = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime())
+        with sqlite3.connect(auth_dir / "auth.sqlite3") as conn:
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS users (
+                    user_id TEXT PRIMARY KEY,
+                    username TEXT NOT NULL UNIQUE,
+                    password_hash TEXT NOT NULL,
+                    password_salt TEXT NOT NULL,
+                    display_name TEXT,
+                    phone TEXT,
+                    phone_verified_at TEXT,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )
+                """
+            )
+            conn.execute(
+                "INSERT OR IGNORE INTO users VALUES (?,?,?,?,?,?,?,?,?)",
+                (
+                    str(uuid.uuid4()),
+                    _AUTH_USER,
+                    derived,
+                    salt,
+                    "mobilitybench",
+                    None,
+                    None,
+                    now,
+                    now,
+                ),
+            )
+            conn.commit()
+
     def _authenticate(self) -> None:
-        username = f"mb_{uuid.uuid4().hex[:12]}"
-        password = uuid.uuid4().hex
         response = httpx.post(
-            f"{self.origin}/auth/register",
-            json={"username": username, "password": password},
+            f"{self.origin}/auth/login",
+            json={"username": _AUTH_USER, "password": _AUTH_PASSWORD},
             timeout=30.0,
         )
-        if response.status_code == 409:
-            response = httpx.post(
-                f"{self.origin}/auth/login",
-                json={"username": username, "password": password},
-                timeout=30.0,
-            )
         response.raise_for_status()
         payload = response.json()
         token = payload.get("accessToken") if isinstance(payload, dict) else None
